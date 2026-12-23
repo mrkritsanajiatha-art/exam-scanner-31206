@@ -247,9 +247,15 @@ $('camera').onclick=async()=>{
     stream=next;video.srcObject=stream;video.hidden=false;
     await video.play();
     if(request!==cameraRequest) return;
-    $('capture').disabled=false;$('stop').disabled=false;
-    status('จัดให้เห็นสี่เหลี่ยมครบทั้งสี่มุม แล้วกดจับภาพและตรวจ');
-  }catch{if(request===cameraRequest){stopCamera();status('เปิดกล้องไม่ได้ ตรวจสิทธิ์กล้องในเบราว์เซอร์ หรือเลือกไฟล์ภาพถ่าย');}}
+    $('capture').disabled=!roster.length;$('stop').disabled=false;
+    video.scrollIntoView({block:'center'});
+    status(roster.length?'จัดให้เห็นสี่เหลี่ยมครบทั้งสี่มุม แล้วกดจับภาพและตรวจ':'กล้องพร้อมแล้ว กรุณาเลือก teacher.json ด้านบนก่อนจับภาพ');
+  }catch(error){
+    if(request!==cameraRequest)return;
+    stopCamera();
+    const hint={NotAllowedError:'อนุญาตกล้องในการตั้งค่าเว็บไซต์ แล้วเปิดใหม่ใน Safari หรือ Chrome',NotReadableError:'ปิดแอปอื่นที่ใช้กล้องแล้วลองใหม่',NotFoundError:'ไม่พบกล้องบนอุปกรณ์'};
+    status((hint[error.name]||'เปิดกล้องสดไม่ได้')+' หรือกด “ถ่ายด้วยกล้องมือถือ”');
+  }
 };
 $('stop').onclick=()=>{stopCamera();status('ปิดกล้องแล้ว');};
 window.addEventListener('pagehide',stopCamera);
@@ -259,6 +265,11 @@ function scan(source,w,h){
   try{readSheet(source,w,h);}catch(error){status(error.message);}
 }
 $('capture').onclick=()=>{scanRequest++;scan(video,video.videoWidth,video.videoHeight);};
+if($('take'))$('take').onclick=()=>{
+  if(!roster.length){$('import-box').open=true;$('roster-file').click();status('เลือกไฟล์ครูแล้วกดถ่ายอีกครั้ง');return;}
+  stopCamera();
+  $('nativePhoto').click();
+};
 $('photo').onchange=async event=>{
   const file=event.target.files[0]; event.target.value='';
   if(!file) return;
@@ -269,6 +280,7 @@ $('photo').onchange=async event=>{
     bitmap.close();
   }catch{if(request===scanRequest) status('เปิดภาพไม่ได้ กรุณาใช้ภาพ JPG หรือ PNG');}
 };
+if($('nativePhoto'))$('nativePhoto').onchange=$('photo').onchange;
 function renderRecords(){
   $('count').textContent='บันทึกแล้ว '+Object.keys(records).length+' / '+roster.length+' คน';
   $('results').replaceChildren();
@@ -309,7 +321,7 @@ function updateRosterControls(){
       $(id).append(new Option(no+' · '+studentId+' · '+name,no));
     }
   }
-  for(const id of ['print-class','camera','photo','csv','backup','restore','manual','demo']) $(id).disabled=!roster.length;
+  for(const id of ['print-class','photo','csv','backup','restore','manual','demo']) $(id).disabled=!roster.length;
   renderRecords();
 }
 function openClass(data){
@@ -338,7 +350,7 @@ $('roster-file').onchange=async event=>{
     if(!canReplace())return;
     openClass(data);
     clearReview();
-    stopCamera();
+    if(stream){$('capture').disabled=false;status('กล้องพร้อมตรวจแล้ว');}
   }catch(error){$('roster-status').textContent='เปิดไฟล์ครูไม่ได้ · '+error.message;}
 };
 function classKey(students){
@@ -468,5 +480,5 @@ if(hosted){
     cloudMessage('เชื่อมต่อ Google Drive แล้ว');
   }).withFailureHandler(()=>cloudMessage('เปิด Drive ไม่สำเร็จ กรุณาเข้าสู่ระบบบัญชีโรงเรียนแล้วโหลดใหม่')).loadScores();
 }else{
-  cloudMessage('โหมดในเครื่อง · เปิดเว็บผ่าน Google Apps Script เพื่อบันทึกลง Drive');
+  cloudMessage('กล้องทำงานบนหน้านี้ · คะแนนบันทึกในเครื่อง · ดูวิธีส่งเข้า Drive ที่เมนูดูคะแนน');
 }
