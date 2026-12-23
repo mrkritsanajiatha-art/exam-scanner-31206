@@ -31,25 +31,25 @@ input[type=number]{width:94px}#review-grid:has(canvas[hidden]){grid-template-col
 .answers label.incorrect{box-shadow:inset 0 -3px #c85d35}
 th{background:#edf4f0}tr:nth-child(even){background:#f7faf9}
 @media(max-width:700px){section{padding:14px}input[type=file]{display:block;width:100%}.answers{grid-template-columns:repeat(3,minmax(0,1fr))}.answers select{font-size:16px}}
+video{max-height:52vh;object-fit:contain;background:#172e39}button{min-height:44px}#cloud{font-size:.95rem;color:#38565a}a{color:#12574c}
 </style>
 </head>
 <body>
 <main>
 <header><h1>ตรวจข้อสอบแบบฝน</h1><p>อ31206 ภาษาอังกฤษรอบรู้ · Food, Drinks, Ingredients &amp; the Five Food Groups</p></header>
-<section><a style="display:inline-block;background:#12574c;color:white;padding:12px 18px;border-radius:12px" href="https://script.google.com/a/macros/wsk.ac.th/s/AKfycbyX_YIBNZc1XrjE1ZPo2_QmnzAH-Hl3mhMteGW5xRUKOr7n6z-itTyOmM1X1g9FYfJx/exec">เปิดเว็บครู · บันทึกลง Google Drive ↗</a><p>ใช้บัญชีเจ้าของระบบโรงเรียน หากตรวจในหน้านี้ คะแนนจะอยู่ในเครื่องเท่านั้น</p></section>
 <nav class="row"><a href="#scanner">สแกนคำตอบ</a><a href="#grades">ดูคะแนน</a><a href="#paper">พิมพ์แผ่น</a></nav>
 <section id="paper">
-<h2>1. นำเข้ารายชื่อและพิมพ์กระดาษคำตอบ</h2>
+<h2>1. เปิดไฟล์ครู</h2>
 <details id="import-box" open><summary>เลือกไฟล์ครู (รายชื่อและเฉลย)</summary><p><label>ไฟล์ครู JSON <input type="file" id="roster-file" accept=".json,application/json"></label></p></details>
-<p id="roster-status" class="hint" role="status">เปิดไฟล์ teacher.json เพื่อเริ่มตรวจ</p>
-<p>เลือก A4 แนวตั้ง ขนาดจริง 100% ปิดหัวและท้ายกระดาษ ตรวจว่าสี่เหลี่ยมดำทั้งสี่มุมพิมพ์ครบ ให้นักเรียนฝนเต็มวงด้วยดินสอ 2B หรือปากกาดำ</p>
-<div class="row"><select id="print-student" aria-label="นักเรียนสำหรับพิมพ์"></select><button id="print-one">พิมพ์แผ่นที่เลือก</button><button id="print-class">พิมพ์ทั้งห้อง</button></div>
+<p id="roster-status" class="hint" role="status">เลือก teacher.json จากเครื่องเพื่อใช้รายชื่อและเฉลย</p>
+<details><summary>พิมพ์กระดาษคำตอบ</summary><p>เลือก A4 แนวตั้ง ขนาดจริง 100% ปิดหัวและท้ายกระดาษ ตรวจว่าสี่เหลี่ยมดำทั้งสี่มุมพิมพ์ครบ ให้นักเรียนฝนเต็มวงด้วยดินสอ 2B หรือปากกาดำ</p>
+<div class="row"><select id="print-student" aria-label="นักเรียนสำหรับพิมพ์"></select><button id="print-one">พิมพ์แผ่นที่เลือก</button><button id="print-class">พิมพ์ทั้งห้อง</button></div></details>
 </section>
 <p id="cloud" role="status"></p><button id="previous" hidden>ดาวน์โหลดคะแนนก่อนซิงก์</button><button id="retry" hidden>ส่งคะแนนอีกครั้ง</button><section id="scanner">
 <h2>2. สแกนและตรวจคำตอบ</h2>
 <p>วางกระดาษแนวตั้งบนพื้นเรียบที่สีต่างจากกระดาษ ให้แสงทั่วแผ่นและเห็นสี่เหลี่ยมดำทั้งสี่มุมในภาพ</p>
-<div class="row"><button id="camera" class="primary">เปิดกล้อง</button><button id="capture" disabled>จับภาพและตรวจ</button><button id="stop" disabled>ปิดกล้อง</button><label>เลือกภาพถ่าย <input type="file" id="photo" accept="image/*"></label><button id="manual">กรอกคำตอบเอง</button><button id="demo">ทดลองตรวจภาพตัวอย่าง</button></div>
-<video id="video" playsinline muted hidden></video><p id="status" role="status"></p>
+<video id="video" autoplay playsinline muted hidden></video><div class="row"><button id="camera" class="primary">เปิดกล้อง</button><button id="capture" disabled>จับภาพและตรวจ</button><button id="stop" disabled>ปิดกล้อง</button><button id="take" type="button">ถ่ายด้วยกล้องมือถือ</button><input type="file" id="nativePhoto" accept="image/*" capture="environment" hidden><label>เลือกภาพถ่าย <input type="file" id="photo" accept="image/*"></label><button id="manual">กรอกคำตอบเอง</button><button id="demo">ทดลองตรวจภาพตัวอย่าง</button></div>
+<p id="status" role="status"></p>
 <div id="review" hidden>
 <div id="review-grid"><canvas id="preview" aria-label="ภาพผลสแกนและตำแหน่งที่อ่านได้"></canvas><div>
 <label>นักเรียน <select id="student"></select></label>
@@ -64,7 +64,7 @@ th{background:#edf4f0}tr:nth-child(even){background:#f7faf9}
 </section>
 <section id="grades">
 <h2>3. คะแนนนักเรียน</h2>
-<p>คะแนนที่บันทึกอยู่ในเบราว์เซอร์นี้ ส่งออก CSV เพื่อเก็บสำรองได้</p>
+<p>คะแนนอยู่ในเบราว์เซอร์นี้ หากต้องการส่งเข้า Drive ให้กด <b>สำรองคำตอบและคะแนน</b> แล้วเปิด <a href="https://script.google.com/a/macros/wsk.ac.th/s/AKfycbyX_YIBNZc1XrjE1ZPo2_QmnzAH-Hl3mhMteGW5xRUKOr7n6z-itTyOmM1X1g9FYfJx/exec" target="_blank" rel="noopener noreferrer">ระบบ Drive ของครู ↗</a> ไปที่ ดูคะแนน → กู้คืนจากไฟล์ เลือกไฟล์ JSON ที่เพิ่งดาวน์โหลด ตรวจสอบก่อนแทนที่คะแนนเลขที่ซ้ำ และรอข้อความยืนยันจาก Drive</p>
 <div class="row"><button id="csv">ส่งออก CSV ทั้งห้อง</button><button id="backup">สำรองคำตอบและคะแนน</button><label>กู้คืนจากไฟล์ <input id="restore" type="file" accept=".json"></label><span id="count"></span></div>
 <p id="backup-status" role="status"></p><div class="scroll"><table><thead><tr><th>เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ</th><th>ปรนัย /30</th><th>เติมคำ /10</th><th>เขียน /10</th><th>รวม /50</th><th></th></tr></thead><tbody id="results"></tbody></table></div>
 </section>
@@ -123,6 +123,6 @@ function printSheets(students){
 $('print-one').onclick=()=>printSheets([roster.find(student=>student.no===Number($('print-student').value))]);
 $('print-class').onclick=()=>printSheets(roster);
 </script>
-<script src="scanner.js"></script>
+<script src="scanner.js?v=31206c"></script>
 </body>
 </html>
