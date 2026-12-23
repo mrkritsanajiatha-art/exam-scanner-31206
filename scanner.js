@@ -136,8 +136,11 @@ function readSheet(source,w,h,automatic=false){
   }
   if(darkness(read,115,65)<.55) throw Error('ยืนยันด้านบนของแผ่นไม่ได้ กรุณาหันหัวกระดาษขึ้นและถ่ายใหม่');
   // A valid scan must also line up with the printed circle outlines.
+  const form=typeof variants==='undefined'?null:readChoice(variants,['1','2','3','4','5'],read);
+  let layout=answerCells;
+  function alignment(grid){
   let aligned=0;
-  for(const [x,y] of answerCells.flat()){
+  for(const [x,y] of grid.flat()){
     let contrast=0;
     for(let i=0;i<8;i++){
       const angle=i*Math.PI/4;
@@ -146,12 +149,24 @@ function readSheet(source,w,h,automatic=false){
     }
     if(contrast/8>19) aligned++;
   }
+  return aligned;
+  }
+  let aligned=alignment(layout);
+  if(aligned<85&&typeof ringCells==='function'){
+    const ringCount=alignment(ringCells(0));
+    if(ringCount>=85){
+      if(!form.value||form.uncertain)throw Error('อ่านรหัสแบบด้านขวาไม่ได้ กรุณาถ่ายใหม่');
+      layout=ringCells(Number(form.value)-1);
+    }
+    aligned=Math.max(aligned,ringCount);
+  }
+  const circular=layout!==answerCells;
   if(aligned<85) throw Error('พบ 4 มุมแล้ว · วงชัด '+aligned+'/120 ขยับเข้าใกล้และถือให้นิ่ง');
-  const id=idCells.map(cells=>readChoice(cells,digits,read));
+  const id=(circular?ringID:idCells).map(cells=>readChoice(cells,digits,read));
   const readNo=id.every(item=>item.value!==''&&!item.uncertain)?Number(id.map(item=>item.value).join('')):0;
-  const answers=answerCells.map(cells=>readChoice(cells,choices,read));
+  const answers=layout.map(cells=>readChoice(cells,choices,read));
   if(automatic){
-    const signature=JSON.stringify([readNo,answers]);
+    const signature=JSON.stringify([circular?form.value:0,readNo,answers]);
     if(signature!==lastFrame){
       lastFrame=signature;
       status('พบกระดาษแล้ว · ถือให้นิ่งอีกครู่');
@@ -164,7 +179,7 @@ function readSheet(source,w,h,automatic=false){
   ctx.beginPath(); corners.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath(); ctx.stroke();
   answers.forEach((answer,i)=>{
     if(!answer.value&&!answer.uncertain) return;
-    const cells=answer.uncertain?answerCells[i]:[answerCells[i][choices.indexOf(answer.value)]];
+    const cells=answer.uncertain?layout[i]:[layout[i][choices.indexOf(answer.value)]];
     ctx.strokeStyle=answer.uncertain?'#ee9a10':'#1baf87';
     for(const [x,y] of cells){
       const [px,py]=project(x,y);
@@ -172,6 +187,7 @@ function readSheet(source,w,h,automatic=false){
     }
   });
   showReview(roster.find(student=>student.no===readNo)?.no||'',answers);
+  if(circular)$('recognition').textContent+=' · วงกลมแบบ '+form.value;
   $('review').scrollIntoView({block:'start'});
   status('อ่านภาพแล้ว ตรวจชื่อและคำตอบก่อนบันทึก');
 }
