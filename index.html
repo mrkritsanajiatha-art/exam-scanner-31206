@@ -43,7 +43,7 @@ video{max-height:52vh;object-fit:contain;background:#172e39}button{min-height:44
 <details id="import-box" open><summary>เลือกไฟล์ครู (รายชื่อและเฉลย)</summary><p><label>ไฟล์ครู JSON <input type="file" id="roster-file" accept=".json,application/json"></label></p></details>
 <p id="roster-status" class="hint" role="status">เลือก teacher.json จากเครื่องเพื่อใช้รายชื่อและเฉลย</p>
 <details><summary>พิมพ์กระดาษคำตอบ</summary><p>เลือก A4 แนวตั้ง ขนาดจริง 100% ปิดหัวและท้ายกระดาษ ตรวจว่าสี่เหลี่ยมดำทั้งสี่มุมพิมพ์ครบ ให้นักเรียนฝนเต็มวงด้วยดินสอ 2B หรือปากกาดำ</p>
-<div class="row"><select id="print-student" aria-label="นักเรียนสำหรับพิมพ์"></select><button id="print-one">พิมพ์แผ่นที่เลือก</button><button id="print-class">พิมพ์ทั้งห้อง</button></div></details>
+<div class="row"><select id="layout" aria-label="แบบกระดาษ"><option value="ring">วงกลม + ข้อเขียน (5 แบบตามเลขที่)</option><option value="old">แบบเดิม 30 ข้อ</option></select><select id="print-student" aria-label="นักเรียนสำหรับพิมพ์"></select><button id="print-one">พิมพ์แผ่นที่เลือก</button><button id="print-class">พิมพ์ทั้งห้อง</button></div></details>
 </section>
 <p id="cloud" role="status"></p><button id="previous" hidden>ดาวน์โหลดคะแนนก่อนซิงก์</button><button id="retry" hidden>ส่งคะแนนอีกครั้ง</button><section id="scanner">
 <h2>2. สแกนและตรวจคำตอบ</h2>
@@ -115,14 +115,64 @@ function sheet(student){
   content += label(105,1384,'Keep all four black squares clean. · ฝนเต็มวงด้วยดินสอ 2B หรือปากกาดำ',20);
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 1485" font-family="Arial, Thonburi, sans-serif">'+content+'</svg>';
 }
+const variants=Array.from({length:5},(_,i)=>[922,260+i*48]);
+const ringID=[0,1].map(r=>digits.map((_,i)=>[72+r*64,238+i*46]));
+function radial(i,r){
+  const a=i*Math.PI/15;
+  return [525+r*Math.sin(a),428-r*Math.cos(a)];
+}
+function ringCells(form){
+  return answerCells.map((_,i)=>choices.map((_,j)=>radial(i+form*6,172+j*40)));
+}
+function ringSheet(student,form=student?(student.no-1)%5:0){
+  const id=student?String(student.no).padStart(2,'0'):'';
+  let s='<rect width="1050" height="1485" fill="white"/><circle cx="115" cy="65" r="12"/>';
+  const txt=(x,y,t,size=18,align='start')=>s+=label(x,y,t,size,align);
+  const mid=(x,y,t,size)=>txt(x,y,t,size,'middle');
+  const line=(x,y,u,v,w=1)=>s+='<path d="M'+x+' '+y+' L'+u+' '+v+'" stroke="#565656" stroke-width="'+w+'"/>';
+  for(const [x,y] of markers)s+='<rect x="'+(x-20)+'" y="'+(y-20)+'" width="40" height="40"/>';
+  txt(148,65,student?'เลขที่ '+student.no+'    '+student.id+'    '+student.name:'ชื่อ _____________________________  เลขที่ ______',22);
+  txt(943,65,'ชั้น ______   อ31206',21,'end');
+  mid(102,146,'เลขที่',23);mid(72,191,'สิบ');mid(136,191,'หน่วย');
+  ringID.forEach((col,r)=>col.forEach((cell,i)=>{s+=bubble(cell,id[r]===digits[i]);if(!r)mid(104,cell[1]+6,i,17)}));
+  mid(925,155,'แบบ '+(form+1),25);mid(925,190,'รหัสแบบ',18);mid(925,213,'ห้ามแก้ไข',17);
+  variants.forEach((cell,i)=>{s+=bubble(cell,i===form);txt(955,cell[1]+6,i+1,17)});
+  mid(922,549,'คะแนน',21);
+  ['A       /30','B       /10','C       /10','รวม     /50'].forEach((t,i)=>{mid(925,592+i*42,t,19);line(866,600+i*42,982,600+i*42)});
+  const cells=ringCells(form);
+  cells.forEach((row,i)=>{
+    const p=i+form*6,[x,y]=radial(p,330);
+    const [a,b]=radial(p-.5,157),[c,d]=radial(p-.5,311);
+    line(a,b,c,d,i%5===0?2:0.6);
+    if(!i)s+='<circle cx="'+x+'" cy="'+y+'" r="17" fill="none" stroke="black" stroke-width="2.5"/>';
+    mid(x,y+7,i+1,21);
+    row.forEach(cell=>s+=bubble(cell));
+  });
+  mid(525,354,'PART A   /   30',24);
+  mid(525,392,'เริ่มข้อ 1 วนตามเข็มนาฬิกา',20);
+  mid(525,426,'ฝนเต็มวงเพียง 1 คำตอบ',19);
+  mid(525,466,'ใน   A  →  B  →  C  →  D   นอก',19);
+  mid(525,501,'ใช้ดินสอ 2B หรือปากกาดำ',18);
+  mid(525,535,'ฝนเลขที่ 2 หลัก',18);
+  txt(51,807,'PART B   •   Fill in the blanks. Use each word once.   (10 points)',21);
+  mid(525,842,'oil   /   banana   /   please   /   rice   /   milk   /   carrot   /   thank   /   sandwich   /   water   /   protein',19);
+  const fill=['A baby cow drinks __________ from its mother.','Bread and ham make a __________.','A __________ is a long orange vegetable.','We fry eggs in cooking __________.','Eggs give us __________ to build muscle.','A __________ is a yellow fruit you peel.','We boil __________ to make tea.','We serve curry over steamed white __________.','“Could you pass the salt, __________?”','“__________ you for the meal!”'];
+  const prompts=['What do you eat for breakfast?','What do you drink with lunch?','Name two ingredients in fried rice.','What fruit would you put in a smoothie?','What vegetable would you add to soup?','Name one food rich in carbohydrates.','How does protein help your body?','Ask politely for someone to pass the water.','Tea is 25 baht a cup. How much are two cups?','Describe a meal with three food groups.'];
+  fill.forEach((v,i)=>txt(i<5?51:539,882+(i%5)*37,(31+i)+'. '+v,19));
+  line(50,1054,1000,1054,2);
+  txt(51,1085,'PART C   •   Write one short sentence in English for each question.   (10 points)',21);
+  prompts.forEach((v,i)=>{const x=i<5?51:539,y=1121+(i%5)*61;txt(x,y,(41+i)+'. '+v,19);line(x,y+32,x+458,y+32)});
+  mid(525,1440,'Keep all four squares clean.   •   ห้ามพับกระดาษหรือเขียนทับจุดสแกน',17);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 1485" font-family="Arial, Thonburi, sans-serif">'+s+'</svg>';
+}
 function printSheets(students){
-  $('sheets').innerHTML=students.map(student=>'<div class="paper">'+sheet(student)+'</div>').join('');
+  $('sheets').innerHTML=students.map(student=>'<div class="paper">'+($('layout').value==='ring'?ringSheet(student):sheet(student))+'</div>').join('');
   window.print();
 }
 
 $('print-one').onclick=()=>printSheets([roster.find(student=>student.no===Number($('print-student').value))]);
 $('print-class').onclick=()=>printSheets(roster);
 </script>
-<script src="scanner.js?v=31206d"></script>
+<script src="scanner.js?v=31206ring1"></script>
 </body>
 </html>
