@@ -47,9 +47,9 @@ video{max-height:52vh;object-fit:contain;background:#172e39}button{min-height:44
 </section>
 <p id="cloud" role="status"></p><button id="previous" hidden>ดาวน์โหลดคะแนนก่อนซิงก์</button><button id="retry" hidden>ส่งคะแนนอีกครั้ง</button><section id="scanner">
 <h2>2. สแกนและตรวจคำตอบ</h2>
-<p>วางกระดาษแนวตั้งบนพื้นเรียบที่สีต่างจากกระดาษ ให้แสงทั่วแผ่นและเห็นสี่เหลี่ยมดำทั้งสี่มุมในภาพ</p>
-<video id="video" autoplay playsinline muted hidden></video><div class="row"><button id="camera" class="primary">เปิดกล้อง</button><button id="capture" disabled>จับภาพและตรวจ</button><button id="stop" disabled>ปิดกล้อง</button><button id="take" type="button">ถ่ายด้วยกล้องมือถือ</button><input type="file" id="nativePhoto" accept="image/*" capture="environment" hidden><label>เลือกภาพถ่าย <input type="file" id="photo" accept="image/*"></label><button id="manual">กรอกคำตอบเอง</button><button id="demo">ทดลองตรวจภาพตัวอย่าง</button></div>
-<p id="status" role="status"></p>
+<p>ใช้กระดาษคำตอบที่พิมพ์จากระบบนี้ วางแนวตั้งบนพื้นเรียบที่สีต่างจากกระดาษ ให้แสงทั่วแผ่นและเห็นสี่เหลี่ยมดำทั้งสี่มุมในภาพ</p>
+<label><input id="autoRead" type="checkbox" checked> ตรวจอัตโนมัติเมื่อภาพนิ่ง</label><video id="video" autoplay playsinline muted hidden></video><p id="status" role="status"></p><div class="row"><button id="nextSheet" class="primary" hidden>สแกนแผ่นถัดไป</button></div><div class="row"><button id="camera" class="primary">เปิดกล้อง</button><button id="capture" disabled>จับภาพและตรวจ</button><button id="stop" disabled>ปิดกล้อง</button><button id="take" type="button">ถ่ายด้วยกล้องมือถือ</button><input type="file" id="nativePhoto" accept="image/*" capture="environment" hidden><label>เลือกภาพถ่าย <input type="file" id="photo" accept="image/*"></label><button id="manual">กรอกคำตอบเอง</button><button id="demo">ทดลองตรวจภาพตัวอย่าง</button></div>
+
 <div id="review" hidden>
 <div id="review-grid"><canvas id="preview" aria-label="ภาพผลสแกนและตำแหน่งที่อ่านได้"></canvas><div>
 <label>นักเรียน <select id="student"></select></label>
@@ -123,6 +123,6 @@ function printSheets(students){
 $('print-one').onclick=()=>printSheets([roster.find(student=>student.no===Number($('print-student').value))]);
 $('print-class').onclick=()=>printSheets(roster);
 </script>
-<script src="scanner.js?v=31206c"></script>
+<script src="scanner.js?v=31206d"></script>
 </body>
 </html>
