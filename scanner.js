@@ -4,9 +4,26 @@ const status = message => { $('status').textContent = message; };
 
 function findMarkers(pixels, width, height) {
   const mask = new Uint8Array(width * height);
-  for(let i=0;i<mask.length;i++){
-    const p=i*4;
-    mask[i]=pixels[p]+pixels[p+1]+pixels[p+2]<300;
+  // Local paper brightness compensates for cast shadows and uneven lighting.
+  const stride=width+1, sums=new Uint32Array(stride*(height+1));
+  for(let y=0;y<height;y++){
+    let row=0;
+    for(let x=0;x<width;x++){
+      const i=y*width+x,p=i*4;
+      mask[i]=(pixels[p]+2*pixels[p+1]+pixels[p+2])>>2;
+      row+=mask[i];
+      sums[(y+1)*stride+x+1]=row+sums[y*stride+x+1];
+    }
+  }
+  const r=Math.max(14,Math.round(Math.max(width,height)*.04));
+  for(let y=0;y<height;y++){
+    const t=Math.max(0,y-r),b=Math.min(height,y+r+1);
+    for(let x=0;x<width;x++){
+      const l=Math.max(0,x-r),h=Math.min(width,x+r+1);
+      const mean=(sums[b*stride+h]-sums[t*stride+h]-sums[b*stride+l]+sums[t*stride+l])/((h-l)*(b-t));
+      const i=y*width+x;
+      mask[i]=mask[i]<mean*.75-6;
+    }
   }
   const queue = new Int32Array(mask.length);
   const candidates = [];
@@ -32,19 +49,30 @@ function findMarkers(pixels, width, height) {
     }
   }
   if(candidates.length<4) throw Error('หาสี่เหลี่ยมดำไม่ครบ กรุณาจัดให้เห็นทั้งสี่มุมและเพิ่มแสง');
-  const largest = Math.max(...candidates.map(c=>c.area));
-  const squares = candidates.filter(c=>c.area>=largest*.28);
-  const corners = [[0,0],[width,0],[width,height],[0,height]];
-  const found = corners.map(([x,y])=>squares.reduce((best,c)=>
-    Math.hypot((c.x-x)/width,(c.y-y)/height)<Math.hypot((best.x-x)/width,(best.y-y)/height)?c:best));
-  const horizontal=Math.hypot(found[1].x-found[0].x,found[1].y-found[0].y);
-  const vertical=Math.hypot(found[3].x-found[0].x,found[3].y-found[0].y);
-  if(horizontal>vertical) found.push(found.shift());
-  const edges=found.map((c,i)=>Math.hypot(c.x-found[(i+1)%4].x,c.y-found[(i+1)%4].y));
-  if(new Set(found).size!==4 || Math.min(...edges)<Math.min(width,height)*.32 ||
-     (edges[0]+edges[2])/(edges[1]+edges[3])<.40 || (edges[0]+edges[2])/(edges[1]+edges[3])>1.04){
-    throw Error('วางแผ่นแนวตั้ง ให้เต็มภาพและเห็นมุมทั้งสี่ แล้วลองอีกครั้ง');
+  // Rank complete rectangles instead of choosing the nearest blob to each frame corner.
+  const points=candidates.sort((a,b)=>b.area-a.area).slice(0,24);
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  let found,best=Infinity;
+  for(const a of points)for(const b of points){
+    const short=dist(a,b);
+    if(short<Math.min(width,height)*.28 || short<Math.sqrt(a.area)*15 || short>Math.sqrt(a.area)*36) continue;
+    for(const d of points){
+      const long=dist(a,d);
+      if(long/short<1.08||long/short>2.05)continue;
+      const cos=((b.x-a.x)*(d.x-a.x)+(b.y-a.y)*(d.y-a.y))/(short*long);
+      if(Math.abs(cos)>.46 || (b.x-a.x)*(d.y-a.y)<=(b.y-a.y)*(d.x-a.x))continue;
+      for(const c of points){
+        const error=Math.hypot(b.x+d.x-a.x-c.x,b.y+d.y-a.y-c.y)/short;
+        if(error>.45)continue;
+        const shape=[a,b,c,d], areas=shape.map(v=>v.area);
+        if(Math.min(...areas)<.24*Math.max(...areas))continue;
+        const score=error+Math.abs(cos)+Math.abs(long/short-1375/940)+
+          shape.reduce((n,v)=>n+Math.abs(Math.sqrt(v.area)*23.5/short-1),0)*.55;
+        if(score<best){found=shape;best=score;}
+      }
+    }
   }
+  if(!found)throw Error('ขยับให้กระดาษเต็มภาพ · ถือกล้องขนานกับแผ่นและให้เห็นสี่เหลี่ยมดำทั้ง 4 จุด');
   return found;
 }
 
@@ -86,7 +114,7 @@ function readChoice(cells, symbols, read){
   if(scores[0].score>=.48 && scores[1].score<.24) return {value:scores[0].symbol,uncertain:false};
   return {value:'',uncertain:true};
 }
-function readSheet(source,w,h){
+function readSheet(source,w,h,automatic=false){
   if(!w || !h) throw Error('ภาพยังไม่พร้อม กรุณาลองอีกครั้ง');
   const scale=Math.min(1,1400/Math.max(w,h));
   preview.width=Math.round(w*scale); preview.height=Math.round(h*scale);
@@ -116,12 +144,22 @@ function readSheet(source,w,h){
       const at=r=>read(x+r*Math.cos(angle),y+r*Math.sin(angle));
       contrast+=at(22)-Math.min(at(14),at(16),at(18));
     }
-    if(contrast/8>24) aligned++;
+    if(contrast/8>19) aligned++;
   }
-  if(aligned<85) throw Error('ตำแหน่งวงไม่ชัด กรุณาวางกระดาษให้เรียบ ขยับกล้องใกล้ขึ้นแล้วถ่ายใหม่');
+  if(aligned<85) throw Error('พบ 4 มุมแล้ว · วงชัด '+aligned+'/120 ขยับเข้าใกล้และถือให้นิ่ง');
   const id=idCells.map(cells=>readChoice(cells,digits,read));
   const readNo=id.every(item=>item.value!==''&&!item.uncertain)?Number(id.map(item=>item.value).join('')):0;
   const answers=answerCells.map(cells=>readChoice(cells,choices,read));
+  if(automatic){
+    const signature=JSON.stringify([readNo,answers]);
+    if(signature!==lastFrame){
+      lastFrame=signature;
+      status('พบกระดาษแล้ว · ถือให้นิ่งอีกครู่');
+      return;
+    }
+    autoPaused=true;
+    $('nextSheet').hidden=false;
+  }
   ctx.strokeStyle='#1baf87'; ctx.lineWidth=3;
   ctx.beginPath(); corners.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath(); ctx.stroke();
   answers.forEach((answer,i)=>{
@@ -228,15 +266,44 @@ $('save').onclick=()=>{
   renderRecords();
   clearReview();
   status('บันทึกเลขที่ '+no+' แล้ว · ปรนัย '+next[no].mc+'/30 · '+(total(next[no])===null?'รอคะแนนส่วนอื่น':'รวม '+total(next[no])+'/50'));
+  if(stream&&autoPaused)status($('status').textContent+' · เปลี่ยนแผ่นแล้วกดสแกนแผ่นถัดไป');
   $('scanner').scrollIntoView();
 };
+let liveTimer,lastFrame='',autoPaused=false;
+function startDetection(){
+  clearInterval(liveTimer);
+  lastFrame='';
+  autoPaused=false;
+  showNext(false);
+  liveTimer=setInterval(()=>{
+    if(!stream||!roster.length||reviewState||autoPaused||!$('autoRead')?.checked||
+       document.hidden||video.readyState<2)return;
+    try{readSheet(video,video.videoWidth,video.videoHeight,true);}
+    catch(error){lastFrame='';status(error.message);}
+  },550);
+}
+function showNext(show){if($('nextSheet'))$('nextSheet').hidden=!show;}
+if($('nextSheet'))$('nextSheet').onclick=()=>{
+  if(!canReplace())return;
+  clearReview();
+  startDetection();
+  status('กำลังหาแผ่นใหม่');
+};
+if($('autoRead'))$('autoRead').onchange=()=>{
+  lastFrame='';
+  if(stream&&!reviewState&&!autoPaused)status($('autoRead').checked?'กำลังหาแผ่น':'กดจับภาพและตรวจเมื่อพร้อม');
+};
 function stopCamera(){
+  clearInterval(liveTimer);
+  showNext(false);
   cameraRequest++;
   stream?.getTracks().forEach(track=>track.stop());
   stream=null; video.srcObject=null; video.hidden=true;
   $('capture').disabled=true; $('stop').disabled=true; $('camera').disabled=false;
 }
 $('camera').onclick=async()=>{
+  if(!canReplace())return;
+  clearReview();
   const request=++cameraRequest;
   $('camera').disabled=true;
   status('กำลังเปิดกล้อง');
@@ -248,6 +315,7 @@ $('camera').onclick=async()=>{
     await video.play();
     if(request!==cameraRequest) return;
     $('capture').disabled=!roster.length;$('stop').disabled=false;
+    startDetection();
     video.scrollIntoView({block:'center'});
     status(roster.length?'จัดให้เห็นสี่เหลี่ยมครบทั้งสี่มุม แล้วกดจับภาพและตรวจ':'กล้องพร้อมแล้ว กรุณาเลือก teacher.json ด้านบนก่อนจับภาพ');
   }catch(error){
@@ -262,7 +330,7 @@ window.addEventListener('pagehide',stopCamera);
 function scan(source,w,h){
   if(!canReplace()) return;
   clearReview();
-  try{readSheet(source,w,h);}catch(error){status(error.message);}
+  try{readSheet(source,w,h);if(stream){autoPaused=true;showNext(true);}}catch(error){status(error.message);}
 }
 $('capture').onclick=()=>{scanRequest++;scan(video,video.videoWidth,video.videoHeight);};
 if($('take'))$('take').onclick=()=>{
@@ -273,6 +341,7 @@ if($('take'))$('take').onclick=()=>{
 $('photo').onchange=async event=>{
   const file=event.target.files[0]; event.target.value='';
   if(!file) return;
+  if(stream)stopCamera();
   const request=++scanRequest;
   try{
     const bitmap=await createImageBitmap(file);
@@ -350,7 +419,7 @@ $('roster-file').onchange=async event=>{
     if(!canReplace())return;
     openClass(data);
     clearReview();
-    if(stream){$('capture').disabled=false;status('กล้องพร้อมตรวจแล้ว');}
+    if(stream){$('capture').disabled=false;startDetection();status('กล้องพร้อมตรวจแล้ว');video.scrollIntoView({block:'center'});}
   }catch(error){$('roster-status').textContent='เปิดไฟล์ครูไม่ได้ · '+error.message;}
 };
 function classKey(students){
@@ -419,6 +488,7 @@ $('manual').onclick=()=>{if(canReplace())startManual('');};
 preview.onclick=()=>preview.classList.toggle('large');
 $('demo').onclick=async()=>{
   if(!canReplace())return;
+  if(stream)stopCamera();
   const request=++scanRequest;
   const image=new Image();
   const sample=key.map((answer,i)=>bubble(answerCells[i][i===0?0:choices.indexOf(answer)],true)).join('');
